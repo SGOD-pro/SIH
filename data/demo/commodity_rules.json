@@ -1,0 +1,35 @@
+{
+  "commodities": {
+    "Tomato": {
+      "perishability": "PERISHABLE",
+      "unit": "Quintal",
+      "notes": "Highly perishable — storage risk increases rapidly after harvest"
+    },
+    "Onion": {
+      "perishability": "SEMI_DURABLE",
+      "unit": "Quintal",
+      "notes": "Can be stored for a few weeks with moderate risk"
+    },
+    "Wheat": {
+      "perishability": "DURABLE",
+      "unit": "Quintal",
+      "notes": "Can be stored for months with low spoilage risk"
+    },
+    "Rice": {
+      "perishability": "DURABLE",
+      "unit": "Quintal",
+      "notes": "Can be stored for extended periods"
+    },
+    "Potato": {
+      "perishability": "SEMI_DURABLE",
+      "unit": "Quintal",
+      "notes": "Storage possible for several weeks"
+    }
+  },
+  "freight_assumption": {
+    "rate_per_quintal_per_km": 2.0,
+    "currency": "INR",
+    "source": "demo assumption — not an official government rate",
+    "notes": "This is a configurable estimate. Replace with real local transport rates for production use."
+  }
+}

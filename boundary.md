@@ -56,7 +56,7 @@ Dependencies should move in a controlled direction.
 ┌──────────────────────────────────────────────┐
 │         Ports + Infrastructure               │
 │                                              │
-│ DB / data.gov.in / Bhashini / future IMD     │
+│ DB / data.gov.in / Sarvam AI (Phase 0) / future IMD │
 └──────────────────────────────────────────────┘
 ```
 
@@ -545,7 +545,8 @@ External systems include:
 
 ```text
 data.gov.in
-Bhashini
+Sarvam AI  ← Phase 0 STT/TTS provider (implements LanguagePort)
+Bhashini   ← viable alternate, same LanguagePort — not Phase 0
 IMD — future
 WDRA — future
 e-NAM — future
@@ -569,18 +570,18 @@ Never make domain code depend directly on a provider SDK or HTTP response shape.
 
 # 18. Database Boundary
 
-Repositories own persistent data access.
+Repositories own persistent data access (CSV in Phase 0; DynamoDB in Phase 1+).
 
-Services should not contain repeated raw SQL throughout business logic.
+Services should not contain repeated raw database calls throughout business logic.
 
 Preferred:
 
 ```text
 Service
  ↓
-Repository
+Repository (implements Port)
  ↓
-Database
+Data Store (CSV / DynamoDB)
 ```
 
 Not:
@@ -588,7 +589,7 @@ Not:
 ```text
 Service
  ↓
-random SQL
+direct database SDK calls
 ```
 
 ---

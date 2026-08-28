@@ -34,6 +34,37 @@ The React frontend is responsible for presentation, user interaction, and callin
 
 ---
 
+## 1.1 Technology Stack
+
+### Frontend
+
+```text
+Runtime:       Node.js (latest LTS)
+Bundler:       Vite (latest)
+Framework:     React (latest) + TypeScript (TSX)
+Styling:       Tailwind CSS (latest)
+UI Components: shadcn/ui — installed via MCP tool only
+Deployment:    Vercel
+API Layer:     src/services/api.ts (centralized — all HTTP calls go here)
+Error Handling: Centralized in api.ts via typed ApiError class
+Env:           VITE_API_BASE_URL (public, non-secret only)
+```
+
+### Backend
+
+```text
+Language:      Python 3.14
+Tooling:       uv (package manager + virtual environment)
+Framework:     FastAPI
+ASGI server:   Uvicorn (local) / Mangum (Lambda)
+Validation:    Pydantic v2 + pydantic-settings
+Config:        app/core/config.py (centralized — single Settings class)
+Deployment:    AWS Lambda + API Gateway
+Local run:     uvicorn app.main:app --reload
+```
+
+---
+
 # 2. High-Level System Architecture
 
 ```text
@@ -71,7 +102,7 @@ The React frontend is responsible for presentation, user interaction, and callin
                │                     │                     │
                │                     │                     │
                ▼                     ▼                     ▼
-      data.gov.in /           Price / Distance /       Bhashini
+      data.gov.in /           Price / Distance /       Sarvam AI (Phase 0)
       Agmarknet               Transport / Trend
                               / Recommendation
                │                     │
@@ -643,8 +674,12 @@ Speech
 Preferred service:
 
 ```text
-Bhashini
+Sarvam AI (sarvamai SDK)
+  STT: client.speech_to_text.transcribe() — model "saaras:v3"
+  TTS: client.text_to_speech.convert()    — model "bulbul:v3"
 ```
+
+Bhashini: viable alternate behind same `LanguagePort` — not Phase 0.
 
 ### Critical boundary
 
@@ -680,35 +715,63 @@ This guarantees that dashboard and voice recommendations use the same calculatio
 
 # 18. Persistence / Data Layer
 
-The MVP should use a clean repository boundary.
+## Phase 0 — MVP: CSV / In-Memory Data Layer
 
-Recommended entities:
-
-```text
-Commodity
-Market
-MarketPrice
-Recommendation
-```
-
-Optional:
+No database for Phase 0. The backend loads a pre-fetched Agmarknet snapshot from:
 
 ```text
-Farmer
-Location
+data/normalized/market_prices.csv   ← mandi price history
+data/normalized/markets.csv         ← mandi coordinates + metadata
+data/demo/commodity_rules.json      ← perishability + commodity config
 ```
 
-### Repository pattern
+The repository boundary is still applied so the provider is swappable:
 
 ```text
 Service
    ↓
-Repository
+MarketPriceRepository (CSV implementation)
    ↓
-Database / Cache
+data/normalized/market_prices.csv
 ```
 
-Services should not directly write SQL queries throughout business logic.
+No database in Phase 0 (no DynamoDB, no PostgreSQL, no SQLite).
+
+Relevant entities for Phase 0:
+
+```text
+Commodity         ← from commodity_rules.json
+Market            ← from markets.csv
+MarketPrice       ← from market_prices.csv
+```
+
+`Recommendation` is a computed result returned in the API response — it does not need to be persisted in Phase 0.
+
+---
+
+## Phase 1+ — Real Database (add with recommendation-outcomes)
+
+Introduce a database only when building the recommendation-outcomes endpoint — the first feature that actually requires persistence (`POST /api/v1/recommendation-outcomes`, api.md §24).
+
+At that point introduce AWS-native persistence:
+
+```text
+Database:       Amazon DynamoDB (AWS-native NoSQL)
+Storage:        AWS S3 (for artifacts / file storage)
+LLM / AI:       AWS Bedrock models (for semantic search / AI explanations)
+```
+
+### Repository pattern (Phase 1+)
+
+```text
+Service
+   ↓
+Repository (DynamoDB client / boto3)
+   ↓
+DynamoDB / S3
+```
+
+Services must not write raw data queries throughout business logic.
 
 Example:
 
@@ -717,19 +780,7 @@ MarketService
       ↓
 MarketPriceRepository
       ↓
-PostgreSQL
-```
-
-For a rapid local MVP:
-
-```text
-SQLite
-```
-
-For deployed production:
-
-```text
-PostgreSQL
+DynamoDB
 ```
 
 ---
@@ -749,9 +800,10 @@ Application
     │       ↓
     │      IMD
     │
-    └── BhashiniClient
+    └── SarvamClient          ← Phase 0 voice provider (implements LanguagePort)
             ↓
-         Bhashini
+         Sarvam AI
+    (BhashiniClient ← implements same LanguagePort, viable Phase 1+ alternate)
 ```
 
 Never scatter external HTTP calls across route handlers.
@@ -889,8 +941,8 @@ This means the application can run with real data in production and controlled d
 ┌───────────────────────────┐  ┌──────────────────────────────┐
 │ DATA / PERSISTENCE        │  │ EXTERNAL GOVERNMENT SERVICES │
 │                           │  │                              │
-│ PostgreSQL / SQLite       │  │ data.gov.in / Agmarknet      │
-│ Cache                     │  │ Bhashini                     │
+│ DynamoDB / S3 (Phase 1+)  │  │ data.gov.in / Agmarknet      │
+│ In-memory CSV (Phase 0)   │  │ Sarvam AI (Phase 0 STT/TTS)  │
 │ Market metadata           │  │ IMD — later phase            │
 └───────────────────────────┘  └──────────────────────────────┘
 ```
@@ -1000,9 +1052,9 @@ AWS Lambda
 Persistent information belongs in:
 
 ```text
-PostgreSQL
+DynamoDB
 S3
-Cache
+Cache / ElastiCache
 External APIs
 ```
 
@@ -1060,7 +1112,7 @@ At higher traffic:
                     │
 Vercel → API Gateway → Lambda
                     │
-                    ├── PostgreSQL
+                    ├── DynamoDB (Phase 1+)
                     │
                     ├── Market data ingestion
                     │

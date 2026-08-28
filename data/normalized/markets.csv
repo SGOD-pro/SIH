@@ -1,0 +1,11 @@
+market_id,market,district,state,latitude,longitude
+OD-BHU-001,Bhubaneswar,Khordha,Odisha,20.2961,85.8245
+OD-CUT-001,Cuttack,Cuttack,Odisha,20.4625,85.8830
+OD-PUR-001,Puri,Puri,Odisha,19.8135,85.8312
+OD-BRG-001,Berhampur,Ganjam,Odisha,19.3150,84.7941
+OD-SBP-001,Sambalpur,Sambalpur,Odisha,21.4669,83.9812
+MH-PUN-001,Pune,Pune,Maharashtra,18.5204,73.8567
+MH-NAS-001,Nashik,Nashik,Maharashtra,20.0059,73.7898
+MH-AHM-001,Ahmednagar,Ahmednagar,Maharashtra,19.0952,74.7480
+KA-BAN-001,Bangalore,Bengaluru,Karnataka,12.9716,77.5946
+KA-MYS-001,Mysore,Mysuru,Karnataka,12.2958,76.6394

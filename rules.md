@@ -839,7 +839,8 @@ Never commit:
 API keys
 JWT secrets
 database passwords
-Bhashini credentials
+Sarvam AI credentials
+Bhashini credentials (if used in future)
 data.gov.in credentials
 AWS credentials
 ```
@@ -886,7 +887,16 @@ because frontend environment variables are exposed to the browser bundle.
 
 # 40. Database Rule
 
-The application must treat the database as the persistent source of truth for stored application data.
+**Phase 0 (MVP):** No database. The data layer uses a pre-fetched CSV snapshot loaded at startup.
+
+```text
+data/normalized/market_prices.csv
+data/normalized/markets.csv
+```
+
+Do not introduce DynamoDB, PostgreSQL, or SQLite during the Phase 0 build.
+
+**Phase 1+:** When the recommendation-outcomes endpoint is built (the first feature that actually needs to persist data), introduce Amazon DynamoDB as the AWS-native persistent database. If file storage is required, use AWS S3. If AI/LLM capabilities are required, use AWS Bedrock models.
 
 Do not rely on Lambda's local filesystem for persistent production data.
 
@@ -1378,3 +1388,183 @@ Feature count
 ```
 
 A smaller system that produces a defensible recommendation is better than a large system with fabricated intelligence.
+
+---
+
+# 66. Frontend Stack Rule
+
+The frontend must use:
+
+```text
+Vite (latest)
+React (latest)
+TypeScript (TSX)
+Tailwind CSS (latest)
+shadcn/ui via MCP only
+```
+
+Do not hand-write component clones of shadcn/ui primitives (Button, Input, Card, Badge, etc.).
+
+Always install shadcn/ui components through the MCP tool.
+
+Do not use other UI libraries (Chakra, MUI, Ant Design) unless explicitly approved.
+
+---
+
+# 67. Tailwind Rule
+
+Design tokens (colors, radius, spacing, typography) must be configured in:
+
+```text
+tailwind.config.ts
+```
+
+and reference the values defined in `design.md`.
+
+Do not hard-code hex colors or spacing values in component class lists.
+
+Use CSS custom properties for dynamic theming where Tailwind falls short.
+
+---
+
+# 68. Centralized API Client Rule
+
+All API calls must go through a single centralized file:
+
+```text
+src/services/api.ts
+```
+
+No component, hook, or page may call `fetch` or `axios` directly.
+
+Correct:
+
+```text
+Component
+  ↓
+hook (useRecommendation)
+  ↓
+src/services/api.ts
+  ↓
+HTTP
+```
+
+Incorrect:
+
+```text
+Component
+  ↓
+fetch('/api/v1/recommendations')
+```
+
+---
+
+# 69. Centralized Frontend Error Handling Rule
+
+`src/services/api.ts` must handle all API errors centrally.
+
+Every API function must:
+
+1. Catch HTTP errors and network errors.
+2. Parse the standard error envelope `{ error: { code, message } }`.
+3. Throw a typed `ApiError` class so callers can pattern-match.
+4. Never silently swallow errors.
+
+No component should contain its own raw `try/catch` around `fetch`.
+
+Components receive either the resolved data or a typed error.
+
+---
+
+# 70. Backend Tooling Rule
+
+The backend must use:
+
+```text
+uv     — package manager and virtual-environment manager
+uv venv — create isolated environment
+Python 3.14
+```
+
+Do not use:
+
+```text
+pip install          (use: uv add)
+virtualenv / venv    (use: uv venv)
+conda
+pipenv
+poetry
+```
+
+The project's Python version must be pinned in:
+
+```text
+backend/.python-version
+```
+
+Example content:
+
+```text
+3.14
+```
+
+---
+
+# 71. Backend Dependency Management Rule
+
+All backend dependencies must be declared in:
+
+```text
+backend/pyproject.toml
+```
+
+Managed by `uv`.
+
+Do not commit a hand-maintained `requirements.txt` as the primary dependency source.
+
+A `requirements.txt` may be generated for Lambda packaging if needed:
+
+```bash
+uv export --format requirements-txt > requirements.txt
+```
+
+but it is a derived artifact, not the authoritative source.
+
+---
+
+# 72. Centralized Backend Config Rule
+
+All environment variable reads must go through a single centralized module:
+
+```text
+app/core/config.py
+```
+
+Using Pydantic `BaseSettings`.
+
+No module may call `os.environ` or `os.getenv` outside of `config.py`.
+
+Correct:
+
+```python
+# app/core/config.py
+from pydantic_settings import BaseSettings
+
+class Settings(BaseSettings):
+    cors_origins: str = "http://localhost:5173"
+    default_freight_rate: float = 2.0
+    data_gov_api_key: str = ""
+    ...
+
+settings = Settings()
+```
+
+Incorrect:
+
+```python
+# scattered throughout codebase
+import os
+api_key = os.getenv("DATA_GOV_API_KEY")
+```
+
+All modules import `settings` from `app.core.config`, never from `os`.

@@ -41,7 +41,7 @@ The project therefore focuses on the narrower and more defensible problem of con
 9. Crop perishability/storage-risk flag.
 10. Plain-language explanation of why a recommendation was made.
 11. Confidence label based on data freshness and completeness, not fabricated model probabilities.
-12. Voice/multilingual interaction, using Bhashini when available and a controlled fallback for the demo.
+12. Voice/multilingual interaction, using Sarvam AI (sarvamai SDK) for Phase 0. Bhashini remains a viable alternate behind the same `LanguagePort` for future phases.
 
 ### Explicitly out of MVP scope
 
@@ -180,7 +180,8 @@ The project follows a strict **real-first, mock-when-necessary** rule.
 
 - `data.gov.in` / Agmarknet-sourced mandi price data.
 - Official public mandi information where accessible.
-- Bhashini for multilingual speech/translation services when accessible.
+- Sarvam AI for Phase 0 STT/TTS (sarvamai SDK, `saaras:v3` ASR, `bulbul:v3` TTS).
+- Bhashini: viable alternate behind same `LanguagePort`, not Phase 0.
 - Later: IMD weather data.
 - Later: official warehouse/WDRA registry data.
 - Later: e-NAM integration subject to access and platform requirements.
@@ -227,7 +228,7 @@ Trend calculation
 Decision rules
 Confidence calculation
 Explanation generation
-Bhashini integration
+Sarvam AI integration (Phase 0 STT/TTS)
 Logging/error handling
 ```
 
@@ -255,7 +256,7 @@ The application boundary is deliberately narrow:
 
      data.gov.in / Agmarknet ----┐
                                   |
-     Bhashini -------------------|----> FastAPI Backend
+     Sarvam AI (Phase 0) ---------|----> FastAPI Backend
                                   |
      IMD (future) ---------------|
                                   |

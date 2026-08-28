@@ -375,21 +375,43 @@ Recommendation Service
 
 ---
 
-# D-017 — Bhashini as Preferred Language Layer
+# D-017 — Voice Provider: Sarvam AI for Phase 0
 
 ## Decision
 
-Use Bhashini when integration is available and stable.
+Use **Sarvam AI** as the Phase 0 STT/TTS provider, not Bhashini.
+
+Bhashini remains a viable alternate provider behind the same `LanguagePort` for future phases if needed.
+
+## Implementation (Phase 0)
+
+```text
+STT: sarvamai SDK
+     client.speech_to_text.transcribe()
+     model: "saaras:v3"
+
+TTS: sarvamai SDK
+     client.text_to_speech.convert()
+     model: "bulbul:v3"
+     params: target_language_code + speaker
+```
+
+## ⚠ Open build-time check
+
+Sarvam's SDK examples do not show a translation/NMT step between ASR and TTS.
+Before wiring the voice flow, verify during the build:
+- Does `saaras:v3` STT output text in the same language as input, or in English?
+- Does `bulbul:v3` TTS accept English input and produce Indian-language speech, or must you pass the target language text?
+- Is a separate NMT (translation) step needed between the recommendation's English explanation and TTS?
+
+Do not assume. Check Sarvam's docs for supported language pairs before implementing the voice flow.
 
 ## Reason
 
-The project is intended for Indian farmers, so multilingual and voice access is strategically important.
+A working Sarvam AI SDK integration and API key are already available for Phase 0.
+Bhashini integration requires additional credential setup and is deferred.
 
-Bhashini also aligns with India's public digital-language infrastructure.
 
-The voice layer remains optional during the earliest 12-hour build if it blocks the core recommendation engine.
-
----
 
 # D-018 — Modular Monolith
 
@@ -498,7 +520,8 @@ Examples:
 
 ```text
 MarketDataClient
-BhashiniClient
+SarvamClient           ← Phase 0 voice provider
+BhashiniClient         ← viable alternate, implements same LanguagePort
 WeatherClient (future)
 WarehouseClient (future)
 ```
@@ -518,6 +541,8 @@ mock provider
 ```
 
 without rewriting domain logic.
+
+The `LanguagePort` interface means `SarvamClient` and `BhashiniClient` are interchangeable behind the same port — switching providers in a future phase only requires swapping the adapter.
 
 ---
 
@@ -794,3 +819,74 @@ FPO / Finance / Scale
 ```
 
 The core decision engine remains the foundation.
+
+---
+
+# D-037 — Sarvam AI Replaces Bhashini as Phase 0 Voice Provider
+
+## Decision
+
+Sarvam AI is the Phase 0 STT/TTS provider.
+
+Bhashini is a viable alternate provider behind the same `LanguagePort` for future phases if needed, but is not the Phase 0 choice.
+
+## Detail
+
+```text
+STT: sarvamai SDK — client.speech_to_text.transcribe() — model "saaras:v3"
+TTS: sarvamai SDK — client.text_to_speech.convert()  — model "bulbul:v3"
+                    params: target_language_code + speaker
+```
+
+The port/adapter pattern is unchanged — `SarvamClient` implements `LanguagePort` exactly as `BhashiniClient` would have.
+
+## Open check (resolve during build)
+
+Confirm during implementation whether a separate NMT step is needed between the English recommendation explanation and the TTS input. Sarvam's SDK examples do not make this explicit. Do not assume end-to-end language handling without verifying supported language pairs.
+
+## Reason
+
+A working Sarvam AI SDK integration and API key are already available.
+Bhashini credential setup is not complete for Phase 0.
+
+---
+
+# D-038 — Future Database, Storage, and LLM Default: AWS-Native Stack
+
+## Decision
+
+- If a future phase requires a **database / persistence** (Phase 1+), use **Amazon DynamoDB** (AWS-native NoSQL, not PostgreSQL/SQLAlchemy).
+- If a future phase requires **file storage**, use **AWS S3** (not another provider).
+- If a future phase requires an **LLM** (e.g., RAG, semantic search, or AI reasoning), use **AWS Bedrock models** (not another LLM provider).
+
+## Scope
+
+**This decision does NOT authorize building DynamoDB, S3, or Bedrock integration now.**
+
+It sets the default for when concrete features name them as requirements.
+
+Phase 0 uses the in-memory / pre-fetched CSV data snapshot. DynamoDB is introduced only when persistence is required in Phase 1+.
+
+## Reason
+
+Keeping the AWS footprint consistent with the existing Lambda + API Gateway deployment avoids adding redundant cloud vendors or complex relational hosting for infrastructure.
+
+
+## Credential pattern (for when these are eventually built)
+
+```python
+# app/core/aws.py  — create only when S3 or Bedrock is actually needed
+import os
+import boto3
+
+def get_boto3_session() -> boto3.Session:
+    if os.getenv("APP_ENV") == "dev":
+        # Local: use the team's configured AWS CLI named profile
+        return boto3.Session(profile_name="aws")
+    else:
+        # Lambda: execution role provides credentials automatically
+        return boto3.Session()
+```
+
+Store this pattern once, in one place.
+Do not hardcode AWS credentials anywhere.

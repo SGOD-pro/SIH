@@ -20,14 +20,18 @@ The MVP must be implementable quickly for the university SIH selection and must 
 
 ## Frontend
 
-- React
-- TypeScript
-- Vite
+- React (latest)
+- TypeScript (TSX)
+- Vite (latest)
 - React Router
-- Axios or Fetch API
-- Tailwind CSS
+- Fetch API (via the centralized `src/services/api.ts` client per rules.md §68)
+- Tailwind CSS (latest)
+- shadcn/ui (installed via MCP tool only)
 - Recharts or another lightweight charting library
-- Leaflet + OpenStreetMap for map visualization where required
+
+> **Phase 2 only — not MVP:** Leaflet + OpenStreetMap map visualization.
+> The Phase 0 MVP uses ranked MarketCard / MarketTable lists.
+> A map is a useful but non-essential enhancement added once the core decision flow is proven.
 
 ### Frontend responsibilities
 
@@ -52,10 +56,12 @@ The frontend must not contain business rules for net-return calculations or reco
 - Pydantic
 - Uvicorn
 - HTTPX
-- SQLAlchemy
-- PostgreSQL for production
-- SQLite for local/rapid MVP development
-- Python standard math/geospatial utilities or a small geospatial dependency for Haversine calculations
+- Mangum (AWS Lambda adapter)
+- Python standard math/geospatial utilities for Haversine calculations
+- Phase 0 Data: In-memory / CSV snapshot data layer (`data/normalized/market_prices.csv`, `markets.csv`)
+- Phase 1+ Database: Amazon DynamoDB (AWS-native NoSQL when persistence is required)
+- Storage (if required): AWS S3
+- LLM / AI (if required): AWS Bedrock models
 
 ### Backend responsibilities
 
@@ -156,12 +162,24 @@ The codebase must not depend on a long-running local server.
 
 ## Python
 
-Use a supported modern Python version consistently across local development, CI/CD, and Lambda packaging.
+Use Python 3.14 consistently across local development, CI/CD, and Lambda packaging.
 
-Recommended:
+Required:
 
 ```text
-Python 3.12
+Python 3.14
+```
+
+Pin the version in:
+
+```text
+backend/.python-version
+```
+
+Content:
+
+```text
+3.14
 ```
 
 ## Node
@@ -185,10 +203,25 @@ npm
 Backend:
 
 ```text
-pip + requirements.txt
+uv     — package manager and virtual environment manager
 ```
 
-A lockfile should be maintained for reproducible frontend builds.
+Usage:
+
+```bash
+uv venv          # create virtual environment
+uv add fastapi   # add dependency (writes to pyproject.toml)
+```
+
+The authoritative dependency file is:
+
+```text
+backend/pyproject.toml
+```
+
+Commit `uv.lock` for reproducible builds.
+
+Do not use `pip install` or maintain a hand-written `requirements.txt` as the primary dependency source.
 
 ---
 
@@ -490,11 +523,18 @@ Translation / text-to-speech
 Spoken response
 ```
 
-Bhashini should be the preferred government-backed multilingual integration when credentials, endpoint access, and time permit.
+Sarvam AI is the Phase 0 voice/multilingual provider.
+
+STT: `sarvamai` SDK, `client.speech_to_text.transcribe()`, model `"saaras:v3"`
+TTS: `sarvamai` SDK, `client.text_to_speech.convert()`, model `"bulbul:v3"` with `target_language_code` and `speaker` params.
+
+Bhashini remains a viable alternate behind the same `LanguagePort` for future phases.
 
 The voice subsystem must be isolated from the business-calculation modules.
 
-If Bhashini cannot be integrated during the university MVP, the core application must still work without voice.
+If Sarvam AI cannot be integrated during the university MVP, the core application must still work without voice.
+
+> ⚠ **Open check:** Verify during the build whether a separate NMT step is needed between the English recommendation explanation and the TTS call. Do not assume — check Sarvam's docs for supported language pairs.
 
 ---
 
@@ -597,7 +637,8 @@ Priority order:
 
 - IMD weather data.
 - WDRA registered warehouse metadata.
-- Bhashini APIs.
+- Sarvam AI APIs (Phase 0).
+- Bhashini APIs (viable Phase 1+ alternate).
 
 ---
 
@@ -615,38 +656,75 @@ Mock values must be clearly marked in documentation and, where relevant, in the 
 
 ---
 
-# 8. Database Requirements
+# 8. Data Layer Requirements
 
-For the MVP, the following logical entities are sufficient:
+## Phase 0 — MVP (12-hour build): In-memory / CSV data layer
+
+For the Phase 0 university MVP, **no database is required and none should be built**.
+
+The data layer for Phase 0 is:
+
+```text
+data/normalized/market_prices.csv    ← pre-fetched Agmarknet snapshot
+data/normalized/markets.csv          ← mandi metadata with coordinates
+data/demo/commodity_rules.json        ← perishability + commodity config
+```
+
+The backend loads this snapshot into memory at startup (or reads it per-request from disk).
+
+No database in Phase 0 (no DynamoDB, no PostgreSQL, no SQLite).
+
+All Phase 0 modules depend on these normalized CSV files through a `MarketDataPort` interface so the provider can be swapped in Phase 1 without changing the domain logic.
+
+The repository boundary still applies:
+
+```text
+Service
+   ↓
+MarketPriceRepository (reads CSV / in-memory cache)
+   ↓
+data/normalized/market_prices.csv
+```
+
+The CSV layer implements the same `MarketDataPort` that the Phase 1 DynamoDB implementation will also implement.
+
+---
+
+## Phase 1+ — Real database (add only when needed)
+
+Introduce a real database **only when the first feature that actually needs persistence is built**: the recommendation-outcomes endpoint (`POST /api/v1/recommendation-outcomes`, api.md §24).
+
+At that point, introduce:
+
+```text
+Database:       Amazon DynamoDB (AWS-native NoSQL)
+Storage:        AWS S3 (for reports / file storage if required)
+LLM:            AWS Bedrock models (if RAG / advanced reasoning required)
+```
+
+Recommended logical entities (Phase 1+):
 
 ```text
 Market
 MarketPrice
 Commodity
 Recommendation
+RecommendationOutcome
 ```
 
-Optional:
-
-```text
-Farmer
-Location
-```
-
-Recommended future entities:
+Future entities (Phase 2+):
 
 ```text
 WeatherObservation
 Warehouse
 StorageEstimate
 FarmerCrop
-RecommendationOutcome
 FPO
 FPOFarmer
 Transaction
 ```
 
-The MVP database should not be expanded with future-domain tables unless they are required by the implementation.
+The Phase 1 database schema must not be designed during the Phase 0 build.
 
 ---
 
@@ -656,11 +734,9 @@ Backend:
 
 ```env
 APP_ENV=development
-DATABASE_URL=<database-url>
 DATA_GOV_API_KEY=<api-key-if-required>
 DATA_GOV_RESOURCE_ID=<resource-id>
-BHASHINI_API_KEY=<key>
-BHASHINI_USER_ID=<user-id>
+SARVAM_API_KEY=<sarvam-ai-api-key>
 DEFAULT_FREIGHT_RATE_PER_QUINTAL_KM=<documented-value>
 FRONTEND_ORIGIN=http://localhost:5173
 ```
@@ -760,7 +836,7 @@ Government API unavailable
 No market data
 Market coordinates missing
 Invalid farmer location
-Bhashini unavailable
+Sarvam AI unavailable
 Database unavailable
 ```
 
